@@ -32,7 +32,14 @@ RCIP_MATRIX_SERVER_NAME=chat.rcip.local
 RCIP_MATRIX_AS_TOKEN=<as_token from synapse-data/rcip-appservice.yaml>
 ```
 
-`RCIP_MATRIX_PUBLIC_URL` is the address browsers use, when it differs from how rcip-api reaches Synapse.
+- `RCIP_MATRIX_SERVER_NAME` is a permanent **label** in every user id and room alias
+  (`@rcip-42:chat.rcip.local`), not an address. Nothing connects to it.
+- `RCIP_MATRIX_URL` is the **address** rcip-api uses to reach Synapse. Locally that is always
+  `http://localhost:8008`, whatever server name you chose.
+- `RCIP_MATRIX_PUBLIC_URL` is the address browsers use, when it differs from `RCIP_MATRIX_URL`
+  (on a deployed server: the HTTPS address behind your reverse proxy).
+
+For deployed values with examples, see "Server name vs. addresses" in [DEPLOYMENT.md](DEPLOYMENT.md).
 rcip-ux needs no settings: it gets the address and a token from `GET /api/v1/chat/token`.
 
 Test rcip-api's chat against this server:

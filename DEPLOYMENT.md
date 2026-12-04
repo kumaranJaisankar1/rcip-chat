@@ -38,6 +38,32 @@ over the private network, with the app service token.
 > name is the simplest choice, for example `chat.rcip.example.com` (production) and
 > `chat-sit.rcip.example.com` (SIT).
 
+### Server name vs. addresses
+
+These are easy to mix up. The server name is a **label**; the two URLs are **addresses**.
+
+| Setting | What it is | Who uses it | Example (production) |
+|---|---|---|---|
+| Server name (`RCIP_MATRIX_SERVER_NAME`) | Permanent label inside every id: `@rcip-42:chat.rcip.example.com`, `#rcip-project-7:chat.rcip.example.com`. Nothing connects to it. | Synapse, rcip-api | `chat.rcip.example.com` |
+| Internal URL (`RCIP_MATRIX_URL`) | Where **rcip-api** reaches Synapse, over the private network. Includes the admin API, so never public. | rcip-api | `http://10.0.1.20:8008`, or `http://127.0.0.1:8008` when rcip-api runs on the same host |
+| Public URL (`RCIP_MATRIX_PUBLIC_URL`) | Where **browsers** reach Synapse, through the HTTPS reverse proxy. rcip-api hands it to rcip-ux with each chat token. | rcip-ux (browser) | `https://chat.rcip.example.com` |
+
+The server name and the public host name may be the same text, as in this example, but they do
+different jobs: you can later move Synapse to another host or URL, but never change its server name.
+
+`setup.sh` prints `RCIP_MATRIX_URL=http://localhost:8008` because that is how Synapse is reached on
+the machine it runs on. If rcip-api runs on another host, replace it with Synapse's private address.
+
+Example values per environment:
+
+| Environment | Server name | `RCIP_MATRIX_URL` (rcip-api) | `RCIP_MATRIX_PUBLIC_URL` (browser) |
+|---|---|---|---|
+| Local (developer Mac) | `chat.rcip.local` | `http://localhost:8008` | not needed (same as `RCIP_MATRIX_URL`) |
+| SIT | `chat-sit.rcip.example.com` | `http://10.0.2.15:8008` | `https://chat-sit.rcip.example.com` |
+| Production | `chat.rcip.example.com` | `http://10.0.1.20:8008` | `https://chat.rcip.example.com` |
+
+Each environment has its own server name and its own token; never copy either between them.
+
 In the commands below, replace:
 
 | Placeholder | Example |
@@ -227,14 +253,28 @@ curl -s -o /dev/null -w '%{http_code}\n' https://chat.rcip.example.com/_synapse/
 
 ## 8. Connect rcip-api
 
-Set these environment variables for rcip-api and restart it:
+Set these environment variables for rcip-api and restart it (see "Server name vs. addresses" above):
 
 | Variable | Value |
 |---|---|
 | `RCIP_MATRIX_URL` | How rcip-api reaches Synapse privately, e.g. `http://10.0.1.20:8008` (or `http://127.0.0.1:8008` on the same host) |
 | `RCIP_MATRIX_PUBLIC_URL` | `PUBLIC_URL`, the address browsers use |
-| `RCIP_MATRIX_SERVER_NAME` | `SERVER_NAME` |
+| `RCIP_MATRIX_SERVER_NAME` | `SERVER_NAME`, exactly as given to `setup.sh` |
 | `RCIP_MATRIX_AS_TOKEN` | The `as_token` that `setup.sh` printed (step 2), also in `synapse-data/rcip-appservice.yaml` (secret) |
+
+Example for production, with Synapse on its own host at `10.0.1.20`:
+
+```bash
+sudo ./setup.sh chat.rcip.example.com https://chat.rcip.example.com   # on the chat host
+```
+
+```
+# rcip-api (from your secrets manager, not a file in git)
+RCIP_MATRIX_URL=http://10.0.1.20:8008
+RCIP_MATRIX_PUBLIC_URL=https://chat.rcip.example.com
+RCIP_MATRIX_SERVER_NAME=chat.rcip.example.com
+RCIP_MATRIX_AS_TOKEN=<as_token printed by setup.sh>
+```
 
 If any of the URL, server name or token is blank, chat is switched off: `/api/v1/chat/token`
 returns 503 and the rest of RCIP works normally.

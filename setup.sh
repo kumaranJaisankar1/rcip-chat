@@ -45,6 +45,7 @@ cat <<EOF
 
 Chat server ready: http://127.0.0.1:8008   Admin UI: http://localhost:8080
 rcip-api settings (local: rcip-api/.env; SIT/prod: your secrets manager). Keep the token secret.
+RCIP_MATRIX_URL is how rcip-api reaches Synapse: change it to Synapse's private address if rcip-api runs on another host.
   RCIP_MATRIX_URL=http://localhost:8008
   RCIP_MATRIX_SERVER_NAME=$SERVER
   RCIP_MATRIX_AS_TOKEN=$AS_TOKEN
