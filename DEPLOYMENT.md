@@ -106,6 +106,21 @@ It refuses to run if `synapse-data/homeserver.yaml` already exists, so it can't 
 server's keys. On Linux the files belong to Synapse's user (uid 991), so use `sudo` for this script,
 `setup-system-user.sh` and `smoke-test.sh`. Then go to step 6.
 
+**Using an existing Postgres server** instead of the bundled container: create a database and user
+for Synapse there first (its own database, never the rcip one; Synapse requires `C` collation):
+
+```sql
+CREATE USER synapse WITH PASSWORD '<strong-password>';
+CREATE DATABASE synapse ENCODING 'UTF8' LC_COLLATE='C' LC_CTYPE='C' TEMPLATE template0 OWNER synapse;
+```
+
+Then, before running `setup.sh`, create `.env` from `.env.example` and set `POSTGRES_HOST` (and
+`POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` if not `5432`/`synapse`/`synapse`), with that user's
+password as `POSTGRES_PASSWORD`. The host must be reachable from this server (allow it in the
+database's security group) and resolve inside the container, so use an IP or RDS endpoint. The
+script writes it into `homeserver.yaml` and creates `docker-compose.override.yml`, which stops the
+bundled Postgres from starting.
+
 Steps 3 to 5 describe what the script does, for reference or for doing it by hand.
 
 ## 3. Generate the Synapse config

@@ -4,6 +4,7 @@
 #
 #   Local:     ./setup.sh
 #   SIT/prod:  sudo ./setup.sh <server-name> <public-url>
+#   External Postgres: set POSTGRES_HOST etc. in .env first (see .env.example).
 set -euo pipefail
 cd "$(dirname "$0")"
 

@@ -6,6 +6,10 @@
 #   SIT/prod:  ./setup-config.sh <server-name> <public-url>
 #              e.g. ./setup-config.sh chat-sit.rcip.internal https://chat-sit.example.com
 #
+# External database: put POSTGRES_HOST (and optionally POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER)
+# with POSTGRES_PASSWORD in .env before running. Synapse then uses that server instead of the bundled
+# Postgres container, and docker-compose.override.yml is written to stop starting it. See .env.example.
+#
 # The server name is permanent: it is part of every user id and room alias (see DEPLOYMENT.md).
 # At the end it prints the RCIP_MATRIX_* values rcip-api needs.
 set -euo pipefail
@@ -31,6 +35,8 @@ if [ -z "$PG_PASSWORD" ] || [ "$PG_PASSWORD" = change-me ]; then
   echo "Set a real POSTGRES_PASSWORD in .env (openssl rand -hex 24), or delete .env to generate one." >&2
   exit 1
 fi
+env_val() { sed -n "s/^$1=//p" .env; }
+PG_HOST=$(env_val POSTGRES_HOST)
 
 # Built in synapse-data.new and moved into place only when complete, so a failure leaves nothing half done.
 NEW=synapse-data.new
@@ -44,9 +50,11 @@ docker run --rm -v "$PWD/$NEW:/data" -e SYNAPSE_SERVER_NAME="$SERVER" -e SYNAPSE
 # Steps 4-5, inside the Synapse image (files there belong to Synapse's user, and it has Python).
 docker run --rm -i -v "$PWD/$NEW:/data" --entrypoint python3 \
   -e SERVER="$SERVER" -e PUBLIC_URL="$PUBLIC_URL" -e PG_PASSWORD="$PG_PASSWORD" \
+  -e PG_HOST="$PG_HOST" -e PG_PORT="$(env_val POSTGRES_PORT)" \
+  -e PG_DB="$(env_val POSTGRES_DB)" -e PG_USER="$(env_val POSTGRES_USER)" \
   -e AS_TOKEN="$(openssl rand -hex 32)" -e HS_TOKEN="$(openssl rand -hex 32)" \
   "$IMAGE" - <<'PY'
-import os, re
+import json, os, re
 e = os.environ
 path = "/data/homeserver.yaml"
 hs = open(path).read()
@@ -60,10 +68,15 @@ def swap(old, new):
 hs, n = re.subn(r"\n *- federation\n", "\n", hs, count=1)
 if not n:
     raise SystemExit("setup-config.sh: Synapse's generated config changed; can't find the federation listener")
+q = json.dumps  # a JSON string is a valid YAML string, whatever characters the password has
 swap("  name: sqlite3\n  args:\n    database: /data/homeserver.db\n",
-     "  name: psycopg2\n  args:\n    user: synapse\n"
-     f"    password: \"{e['PG_PASSWORD']}\"\n"
-     "    dbname: synapse\n    host: postgres\n    cp_min: 5\n    cp_max: 10\n")
+     "  name: psycopg2\n  args:\n"
+     f"    user: {q(e['PG_USER'] or 'synapse')}\n"
+     f"    password: {q(e['PG_PASSWORD'])}\n"
+     f"    dbname: {q(e['PG_DB'] or 'synapse')}\n"
+     f"    host: {q(e['PG_HOST'] or 'postgres')}\n"
+     f"    port: {int(e['PG_PORT'] or 5432)}\n"
+     "    cp_min: 5\n    cp_max: 10\n")
 swap('trusted_key_servers:\n  - server_name: "matrix.org"', "trusted_key_servers: []")
 
 hs = hs.rstrip("\n") + "\n"
@@ -116,6 +129,19 @@ for root, dirs, files in os.walk("/data"):
 PY
 rmdir synapse-data 2>/dev/null || true   # a fresh clone may have an empty one
 mv "$NEW" synapse-data
+
+if [ -n "$PG_HOST" ]; then
+  # The bundled Postgres goes into a profile nobody enables, so plain `docker compose up` skips it.
+  cat > docker-compose.override.yml <<'YML'
+# Written by setup-config.sh: Synapse uses the external database in .env (POSTGRES_HOST).
+services:
+  postgres:
+    profiles: [bundled-db]
+  synapse:
+    depends_on: !reset {}
+YML
+  echo "External database $PG_HOST: bundled Postgres disabled (docker-compose.override.yml)"
+fi
 
 AS_TOKEN=$(sed -n 's/^as_token: "\(.*\)"/\1/p' synapse-data/rcip-appservice.yaml)
 cat <<EOF
