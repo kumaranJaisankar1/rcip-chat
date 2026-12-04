@@ -59,7 +59,7 @@ Known issue: the room "Creator" field shows an error for room version 12; the re
 | File | What it is |
 |---|---|
 | `docker-compose.yml` | Postgres + Synapse + Ketesa admin UI. Postgres is not exposed to the host. |
-| `.env` | Postgres password and the local admin login (`admin-local`). Not for git. |
+| `.env` | Postgres password and the local admin login (`admin-local`). Not for git; copy `.env.example` to start. |
 | `synapse-data/homeserver.yaml` | Synapse config: Postgres, no federation, no sign-up, RCIP app service and policy module, names fixed by RCIP, no Synapse file storage. |
 | `synapse-data/rcip-appservice.yaml` | RCIP's backend identity. Its `as_token` goes in rcip-api's `RCIP_MATRIX_AS_TOKEN`; it acts as the admin `@rcip-system` and owns every `#rcip-*` room alias. RCIP users are ordinary users (Synapse counts no unread messages for app service users). |
 | `synapse-modules/rcip_policy.py` | Only RCIP's system user may create rooms, invite people or claim aliases. |

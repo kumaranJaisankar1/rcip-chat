@@ -57,6 +57,8 @@ cd /opt/rcip-chat
 
 ## 2. Create `.env`
 
+`.env.example` lists every variable with notes. Create `.env` with a fresh password:
+
 ```bash
 umask 077
 printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
