@@ -10,30 +10,15 @@ Design and reasons: `rcip-ux/docs/adr/0002-chat-on-self-hosted-matrix.md`.
 
 ## Run
 
-First time only: create `.env` and `synapse-data/` (secrets, so not in git). It prints the
-`RCIP_MATRIX_*` values for rcip-api's `.env`:
+One command does everything: creates `.env` and `synapse-data/` with fresh secrets, starts the
+server, creates RCIP's system user and the Ketesa admin login, runs the smoke test, and prints the
+`RCIP_MATRIX_*` values for rcip-api's `.env`. Safe to run again; it keeps what already exists.
 
 ```bash
-./setup-config.sh
+./setup.sh
 ```
 
-Start the server:
-
-```bash
-docker compose up -d
-```
-
-First time only (creates RCIP's system user and makes it a Synapse admin; safe to repeat):
-
-```bash
-./setup-system-user.sh
-```
-
-Check the server does what RCIP needs:
-
-```bash
-./smoke-test.sh
-```
+After that, start and stop it with `docker compose up -d` and `docker compose down`.
 
 Server: http://127.0.0.1:8008 · server name `chat.rcip.local`
 
@@ -59,13 +44,7 @@ cd ../rcip_project/rcip-api && export $(grep -E '^RCIP_MATRIX_' .env | xargs) &&
 ## Admin UI
 
 Ketesa v1.5.2: http://localhost:8080. Sign in with `SYNAPSE_ADMIN_USER` and `SYNAPSE_ADMIN_PASSWORD`
-from `.env`, after creating that login once (it asks for the password):
-
-```bash
-docker compose exec synapse register_new_matrix_user -c /data/homeserver.yaml --admin -u admin-local http://localhost:8008
-```
-
-It manages users, rooms, members and server statistics. `ketesa-config.json` locks it
+from `.env` (`setup.sh` creates this login). It manages users, rooms, members and server statistics. `ketesa-config.json` locks it
 to this server and marks `@rcip-*` users as managed by RCIP, so they aren't edited by accident.
 Known issue: the room "Creator" field shows an error for room version 12; the rest of the page works.
 
@@ -79,6 +58,7 @@ Known issue: the room "Creator" field shows an error for room version 12; the re
 | `synapse-data/rcip-appservice.yaml` | RCIP's backend identity. Its `as_token` goes in rcip-api's `RCIP_MATRIX_AS_TOKEN`; it acts as the admin `@rcip-system` and owns every `#rcip-*` room alias. RCIP users are ordinary users (Synapse counts no unread messages for app service users). |
 | `synapse-modules/rcip_policy.py` | Only RCIP's system user may create rooms, invite people or claim aliases. |
 | `ketesa-config.json` | Admin UI settings. |
+| `setup.sh` | One command for the whole setup (runs the scripts below in order). |
 | `setup-config.sh` | One-time: creates `.env` and `synapse-data/` with fresh secrets for this environment. |
 | `setup-system-user.sh` | One-time system user setup. |
 | `smoke-test.sh` | Runs RCIP's chat steps against Synapse with raw API calls and checks each result, unread counts included. |

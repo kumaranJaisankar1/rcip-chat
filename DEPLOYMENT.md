@@ -60,9 +60,13 @@ cd /opt/rcip-chat
 ```bash
 git clone https://github.com/kumaranJaisankar1/rcip-chat.git /opt/rcip-chat   # if not copied in step 1
 cd /opt/rcip-chat
-sudo ./setup-config.sh SERVER_NAME PUBLIC_URL
-# e.g. sudo ./setup-config.sh chat-sit.rcip.internal https://chat-sit.example.com
+sudo ./setup.sh SERVER_NAME PUBLIC_URL
+# e.g. sudo ./setup.sh chat-sit.rcip.internal https://chat-sit.example.com
 ```
+
+`setup.sh` runs `setup-config.sh` (below), then step 6 (start, system user, smoke test) and creates
+the Ketesa admin login from `.env`. Running only `sudo ./setup-config.sh SERVER_NAME PUBLIC_URL`
+creates the config without starting anything.
 
 It does steps 3 to 5 below for you:
 
@@ -230,7 +234,7 @@ Set these environment variables for rcip-api and restart it:
 | `RCIP_MATRIX_URL` | How rcip-api reaches Synapse privately, e.g. `http://10.0.1.20:8008` (or `http://127.0.0.1:8008` on the same host) |
 | `RCIP_MATRIX_PUBLIC_URL` | `PUBLIC_URL`, the address browsers use |
 | `RCIP_MATRIX_SERVER_NAME` | `SERVER_NAME` |
-| `RCIP_MATRIX_AS_TOKEN` | The `as_token` that `setup-config.sh` printed (step 2), also in `synapse-data/rcip-appservice.yaml` (secret) |
+| `RCIP_MATRIX_AS_TOKEN` | The `as_token` that `setup.sh` printed (step 2), also in `synapse-data/rcip-appservice.yaml` (secret) |
 
 If any of the URL, server name or token is blank, chat is switched off: `/api/v1/chat/token`
 returns 503 and the rest of RCIP works normally.
@@ -312,7 +316,7 @@ Chat is unavailable between the two restarts.
 
 - [ ] Server name chosen (permanent) and public HTTPS address ready
 - [ ] `.env` and `synapse-data/` created on the host, not copied from another environment
-- [ ] `./setup-config.sh SERVER_NAME PUBLIC_URL` run (step 2), `as_token` stored in the secrets manager
+- [ ] `sudo ./setup.sh SERVER_NAME PUBLIC_URL` run and passed (step 2), `as_token` stored in the secrets manager
 - [ ] `docker compose up -d`, `./setup-system-user.sh`, `./smoke-test.sh` all pass
 - [ ] Proxy serves `/_matrix/client/` and returns 404 for `/_synapse/admin/`
 - [ ] Port 8008 reachable from rcip-api only
