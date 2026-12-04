@@ -1,0 +1,4 @@
+{
+  "restrictBaseUrl": ["http://localhost:8008"],
+  "asManagedUsers": ["^@rcip-.*:chat\\.rcip\\.local$"]
+}
