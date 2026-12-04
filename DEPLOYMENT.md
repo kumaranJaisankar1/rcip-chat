@@ -55,17 +55,28 @@ Those hold one environment's secrets, so every environment gets its own.
 cd /opt/rcip-chat
 ```
 
-## 2. Create `.env`
-
-`.env.example` lists every variable with notes. Create `.env` with a fresh password:
+## 2. Create `.env` and the Synapse config (one command)
 
 ```bash
-umask 077
-printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+git clone https://github.com/kumaranJaisankar1/rcip-chat.git /opt/rcip-chat   # if not copied in step 1
+cd /opt/rcip-chat
+sudo ./setup-config.sh SERVER_NAME PUBLIC_URL
+# e.g. sudo ./setup-config.sh chat-sit.rcip.internal https://chat-sit.example.com
 ```
 
-`SYNAPSE_ADMIN_USER` and `SYNAPSE_ADMIN_PASSWORD` are only needed if you create a human admin login
-for Ketesa (step 9).
+It does steps 3 to 5 below for you:
+
+- creates `.env` with a random Postgres password (and a Ketesa admin password), unless `.env` exists;
+- generates `synapse-data/` with Synapse's own fresh secrets and signing key;
+- applies the RCIP settings to `homeserver.yaml` and writes `rcip-appservice.yaml` with two new tokens;
+- prints the `RCIP_MATRIX_*` values for rcip-api, including the `as_token`. **Put that token straight
+  into your secrets manager** (step 8). You can read it again later from `synapse-data/rcip-appservice.yaml`.
+
+It refuses to run if `synapse-data/homeserver.yaml` already exists, so it can't overwrite a live
+server's keys. On Linux the files belong to Synapse's user (uid 991), so use `sudo` for this script,
+`setup-system-user.sh` and `smoke-test.sh`. Then go to step 6.
+
+Steps 3 to 5 describe what the script does, for reference or for doing it by hand.
 
 ## 3. Generate the Synapse config
 
@@ -219,7 +230,7 @@ Set these environment variables for rcip-api and restart it:
 | `RCIP_MATRIX_URL` | How rcip-api reaches Synapse privately, e.g. `http://10.0.1.20:8008` (or `http://127.0.0.1:8008` on the same host) |
 | `RCIP_MATRIX_PUBLIC_URL` | `PUBLIC_URL`, the address browsers use |
 | `RCIP_MATRIX_SERVER_NAME` | `SERVER_NAME` |
-| `RCIP_MATRIX_AS_TOKEN` | The `as_token` from step 5 (secret) |
+| `RCIP_MATRIX_AS_TOKEN` | The `as_token` that `setup-config.sh` printed (step 2), also in `synapse-data/rcip-appservice.yaml` (secret) |
 
 If any of the URL, server name or token is blank, chat is switched off: `/api/v1/chat/token`
 returns 503 and the rest of RCIP works normally.
@@ -301,7 +312,7 @@ Chat is unavailable between the two restarts.
 
 - [ ] Server name chosen (permanent) and public HTTPS address ready
 - [ ] `.env` and `synapse-data/` created on the host, not copied from another environment
-- [ ] `homeserver.yaml` edited (step 4) and `rcip-appservice.yaml` created (step 5)
+- [ ] `./setup-config.sh SERVER_NAME PUBLIC_URL` run (step 2), `as_token` stored in the secrets manager
 - [ ] `docker compose up -d`, `./setup-system-user.sh`, `./smoke-test.sh` all pass
 - [ ] Proxy serves `/_matrix/client/` and returns 404 for `/_synapse/admin/`
 - [ ] Port 8008 reachable from rcip-api only

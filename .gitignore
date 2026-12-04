@@ -1,3 +1,5 @@
 .env
 synapse-data/
 .DS_Store
+
+synapse-data.new/
