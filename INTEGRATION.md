@@ -267,8 +267,9 @@ the browser with Web Push. No Firebase. Works on Chrome, Edge and Firefox, and o
 | File | Responsibility |
 |---|---|
 | `public/sw.js` | Shows the notification (sender as title in direct chats, chat name in named ones), one per chat; a tap opens `/chat?room=<room id>` |
-| `push.ts` | `enablePush` (asks permission, subscribes, registers the pusher), `refreshPush` (after each token refresh: Synapse ties a pusher to its token), `disablePush` (Settings switch and sign-out), `getPushState`, `pushErrorMessage` |
-| `NotificationsOffer.tsx` | Dashboard banner after sign-in, Messages header button, and the Settings → Chat notifications switch |
+| `push.ts` | Platform-independent core: the `PushTransport` interface, registering the device with Synapse (`enablePush`, `refreshPush` after each token refresh since Synapse ties a pusher to its token, `disablePush` from Settings and on sign-out), the shared state (`unsupported` / `ask` / `blocked` / `off` / `on`), and `pushErrorMessage` |
+| `webPush.ts` | The browser/PWA transport: service worker, VAPID, the `Notification` API. The only browser-specific push code |
+| `NotificationsOffer.tsx` | Dashboard banner after sign-in, Messages header button, and the Settings → Chat notifications switch. Reads only `push.ts`, so it works unchanged on any transport |
 
 rcip-ux settings (build time, per environment):
 
@@ -288,6 +289,38 @@ Things to know:
   messages; not your own. Group messages are sent as low priority, which iOS may delay.
 - `smoke-test.sh` checks that Synapse reaches Sygnal. The iOS Simulator refused web push
   subscriptions from `http://localhost` in testing; use a real iPhone on HTTPS.
+
+#### The Capacitor app (planned)
+
+Web Push doesn't work inside a Capacitor app (the iOS web view has no service-worker push), so the
+app uses native push: APNs on iOS, FCM on Android. Only the transport and Sygnal's config change;
+`push.ts`, the UI, Synapse and the gateway URL stay as they are.
+
+1. **rcip-ux:** add `@capacitor/push-notifications` and a `nativePush.ts` implementing `PushTransport`:
+   `permission()` from `checkPermissions()` (`granted` / `denied` / `prompt`), `subscribe()` =
+   `requestPermissions()` + `register()` and resolve with the token from the `registration` event,
+   `current()` = the saved token. It returns `{ appId: "com.rcip.ios" | "com.rcip.android",
+   pushkey: <token>, data: {} }`. In `push.ts`, pick it with `Capacitor.isNativePlatform()`.
+   On a notification tap (`pushNotificationActionPerformed`), open `/chat?room=<room_id>`.
+2. **Sygnal (`sygnal-data/sygnal.yaml`):** add one app per platform, next to `com.rcip.web`:
+   ```yaml
+   com.rcip.ios:
+     type: apns
+     keyfile: /data/apns_key.p8      # Apple Developer → Keys → APNs key
+     key_id: <key id>
+     team_id: <team id>
+     topic: <iOS bundle id>
+     platform: production            # sandbox for development builds
+   com.rcip.android:
+     type: gcm
+     api_version: v1
+     project_id: <Firebase project id>
+     service_account_file: /data/firebase-service-account.json
+   ```
+   Android push goes through Firebase Cloud Messaging; that is the only place Firebase is needed.
+3. **Chat server host:** allow outbound 443 to `api.push.apple.com` and `fcm.googleapis.com`
+   (`oauth2.googleapis.com` too, for the FCM v1 token), and keep the key files in `sygnal-data/`
+   (git-ignored, backed up).
 
 ### Tests and checks
 
