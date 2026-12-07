@@ -15,6 +15,9 @@ else
   ./setup-config.sh "$@"
 fi
 
+echo "== Push notifications"
+./setup-push.sh
+
 echo "== Starting server"
 docker compose up -d --wait
 

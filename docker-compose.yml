@@ -29,6 +29,23 @@ services:
       - ./synapse-modules:/modules:ro
     ports:
       - "127.0.0.1:8008:8008"
+    networks: [default, push]
+
+  # Push gateway: Synapse sends it notifications, it delivers them to browsers with Web Push (VAPID).
+  # Config and key in sygnal-data/ (setup-push.sh). Only Synapse calls it, so no port is published.
+  sygnal:
+    image: matrixdotorg/sygnal:v0.17.0
+    restart: unless-stopped
+    environment:
+      SYGNAL_CONF: /data/sygnal.yaml
+    volumes:
+      - ./sygnal-data:/data:ro
+    healthcheck:   # the image's own check calls curl, which the image doesn't have
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 15s
+    networks:
+      push:
+        ipv4_address: 172.31.254.2   # Synapse only calls private IPs it allows: ip_range_whitelist in homeserver.yaml
 
   # Admin web UI (users, rooms, members). Runs in your browser and calls Synapse's admin API directly.
   ketesa:
@@ -41,3 +58,11 @@ services:
 
 volumes:
   pgdata:
+
+networks:
+  default:
+  # Fixed range so Sygnal has a known IP. Change it (and ip_range_whitelist) if it clashes with your network.
+  push:
+    ipam:
+      config:
+        - subnet: 172.31.254.0/29

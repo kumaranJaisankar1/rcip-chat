@@ -258,6 +258,37 @@ Other Matrix clients pointed at this server would show attachments as plain file
   can't, because RCIP owns their membership.
 - **System user:** `@rcip-system` is hidden everywhere (`isSystemUser`, `chatMembers`).
 
+### Push notifications
+
+Synapse sends each notification to Sygnal (the push gateway next to it), and Sygnal delivers it to
+the browser with Web Push. No Firebase. Works on Chrome, Edge and Firefox, and on iPhone/iPad
+(iOS 16.4+) only when RCIP is added to the Home Screen and opened from there, over HTTPS.
+
+| File | Responsibility |
+|---|---|
+| `public/sw.js` | Shows the notification (sender as title in direct chats, chat name in named ones), one per chat; a tap opens `/chat?room=<room id>` |
+| `push.ts` | `enablePush` (asks permission, subscribes, registers the pusher), `refreshPush` (after each token refresh: Synapse ties a pusher to its token), `disablePush` (Settings switch and sign-out), `getPushState`, `pushErrorMessage` |
+| `NotificationsOffer.tsx` | Dashboard banner after sign-in, Messages header button, and the Settings → Chat notifications switch |
+
+rcip-ux settings (build time, per environment):
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_CHAT_VAPID_KEY` | The VAPID public key `setup.sh` / `setup-push.sh` printed for that chat server. Unset: push is off and hidden. |
+| `NEXT_PUBLIC_CHAT_PUSH_GATEWAY_URL` | Optional. The address **Synapse** reaches Sygnal at; the browser never calls it. Default `http://sygnal:5000/_matrix/push/v1/notify`, right for this repo's docker-compose on any host. Change it only if Sygnal runs elsewhere, and allow that address in `ip_range_whitelist` in `homeserver.yaml`. |
+
+Things to know:
+
+- **Permission needs a tap**, so it is asked from the banner, the header button or Settings, never on
+  page load. iOS also refuses a subscription that doesn't follow the tap closely: the service
+  worker is registered in advance (`preparePush`).
+- **Sign-out unsubscribes** this browser, so the next person on it doesn't get the previous user's
+  notifications.
+- **Which messages notify** follows Matrix's default push rules: direct chats, mentions and group
+  messages; not your own. Group messages are sent as low priority, which iOS may delay.
+- `smoke-test.sh` checks that Synapse reaches Sygnal. The iOS Simulator refused web push
+  subscriptions from `http://localhost` in testing; use a real iPhone on HTTPS.
+
 ### Tests and checks
 
 ```bash
@@ -433,7 +464,7 @@ work as they are, apart from imports.
 
 ## Known limits
 
-- No push notifications yet (planned: Sygnal + Web Push).
+- Push notifications aren't tested on a real iPhone yet (see "Push notifications" above).
 - No link previews, message pinning, flagging or message search.
 - Messages are not end-to-end encrypted.
 - `matrix-js-sdk` logs "Missing default global override push rule …" in the console. It's

@@ -54,8 +54,24 @@ done
 
 send() { req "${TOKEN[$1]}" PUT "/_matrix/client/v3/rooms/$R/send/m.room.message/t$RANDOM$RANDOM" '{"msgtype":"m.text","body":"hello"}'; }
 
+# 4b. push: rcip-<id>2 registers a Web Push pusher, as rcip-ux does. The endpoint's host isn't in
+# Sygnal's allowed_endpoints, so Sygnal receives the push but sends nothing out.
+c=$(req "${TOKEN[2]}" POST /_matrix/client/v3/pushers/set "$(cat <<EOF
+{"kind":"http","app_id":"com.rcip.web","pushkey":"smoke-$RUN","app_display_name":"RCIP",
+ "device_display_name":"smoke test","lang":"en",
+ "data":{"url":"http://sygnal:5000/_matrix/push/v1/notify","endpoint":"https://smoke-$RUN.push.invalid/x","auth":"x"}}
+EOF
+)")
+expect 200 "rcip-${P}2 registers a push subscription" "$c"
+
 # 5. normal member can post, read-only member cannot; the others see it as unread
 expect 200 "member rcip-${P}1 sends a message" "$(send 1)"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  docker compose logs --since 2m sygnal 2>/dev/null | grep -q "smoke-$RUN.push.invalid" && break; sleep 1
+done
+docker compose logs --since 2m sygnal 2>/dev/null | grep -q "smoke-$RUN.push.invalid" \
+  && echo "ok   Synapse sent rcip-${P}2's notification to Sygnal" \
+  || { echo "FAIL Sygnal got no notification (docker compose logs synapse sygnal)"; exit 1; }
 expect 403 "read-only rcip-${P}3 is blocked from sending" "$(send 3)"
 sleep 1
 req "${TOKEN[2]}" GET "/_matrix/client/v3/sync?timeout=0&full_state=true" >/dev/null

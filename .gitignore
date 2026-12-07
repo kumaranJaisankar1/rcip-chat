@@ -4,3 +4,4 @@ synapse-data/
 
 synapse-data.new/
 docker-compose.override.yml
+sygnal-data/

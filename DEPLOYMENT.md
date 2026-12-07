@@ -11,6 +11,7 @@ use the server, see [INTEGRATION.md](INTEGRATION.md).
 | `postgres` | `postgres:16.11-alpine` | Synapse's database: messages, rooms, users | Never |
 | `synapse` | `matrixdotorg/synapse:v1.166.0` | The chat server | `127.0.0.1:8008`, then your reverse proxy |
 | `ketesa` | `ghcr.io/etkecc/ketesa:v1.5.2` | Admin web UI (optional) | `127.0.0.1:8080` only; reach it over an SSH tunnel |
+| `sygnal` | `matrixdotorg/sygnal:v0.17.0` | Push gateway: delivers notifications to browsers with Web Push | Never; only Synapse calls it, on the compose network |
 
 Attachments are **not** stored here. They stay in RCIP's S3 bucket, handled by rcip-api.
 
@@ -31,6 +32,12 @@ over the private network, with the app service token.
 - **Private network access from rcip-api to port 8008** on this host. If they're on different
   hosts, allow only the rcip-api host in the security group or firewall.
 - **A server name for each environment.** See the warning below.
+- **Outbound HTTPS (443) from this host to the browser push services**, for push notifications:
+  `fcm.googleapis.com` (Chrome), `*.push.services.mozilla.com` (Firefox), `*.push.apple.com`
+  (Safari, iOS), `*.notify.windows.com` (Edge). Without it notifications silently don't arrive.
+- **Docker network `172.31.254.0/29` free.** Sygnal gets a fixed IP there so Synapse can be allowed
+  to call it and nothing else private. If it clashes, change it in `docker-compose.yml` and in
+  `ip_range_whitelist` in `homeserver.yaml`.
 
 > **The server name is permanent.** It is part of every user id (`@rcip-12:<server name>`) and room
 > alias, and Synapse can't change it later. Pick one per environment and never reuse it across
@@ -74,7 +81,7 @@ In the commands below, replace:
 
 ## 1. Copy the server files
 
-Copy this folder to the host, for example `/opt/rcip-chat`, **without** `.env` and `synapse-data/`.
+Copy this folder to the host, for example `/opt/rcip-chat`, **without** `.env`, `synapse-data/` and `sygnal-data/`.
 Those hold one environment's secrets, so every environment gets its own.
 
 ```bash
@@ -90,7 +97,7 @@ sudo ./setup.sh SERVER_NAME PUBLIC_URL
 # e.g. sudo ./setup.sh chat-sit.rcip.internal https://chat-sit.example.com
 ```
 
-`setup.sh` runs `setup-config.sh` (below), then step 6 (start, system user, smoke test) and creates
+`setup.sh` runs `setup-config.sh` (below) and `setup-push.sh` (push notifications: Sygnal's config, a new VAPID key, and the VAPID public key printed for rcip-ux), then step 6 (start, system user, smoke test) and creates
 the Ketesa admin login from `.env`. Running only `sudo ./setup-config.sh SERVER_NAME PUBLIC_URL`
 creates the config without starting anything.
 
@@ -329,8 +336,11 @@ entirely if no one needs it: remove the `ketesa` service from `docker-compose.ym
 
 ```bash
 docker compose exec -T postgres pg_dump -U synapse -Fc synapse > "synapse-$(date +%F).dump"
-tar czf "synapse-data-$(date +%F).tgz" synapse-data      # config, signing key, app service tokens
+tar czf "synapse-data-$(date +%F).tgz" synapse-data sygnal-data   # config, signing key, app service tokens, VAPID key
 ```
+
+Losing `sygnal-data/vapid_private.pem` cancels every browser's push subscription; users must turn
+notifications on again.
 
 Restore into a fresh Postgres with `pg_restore -U synapse -d synapse --clean`. Losing the signing
 key or `synapse-data/` means regenerating secrets and re-pointing rcip-api.
@@ -370,7 +380,8 @@ Chat is unavailable between the two restarts.
 ## Checklist for a new environment
 
 - [ ] Server name chosen (permanent) and public HTTPS address ready
-- [ ] `.env` and `synapse-data/` created on the host, not copied from another environment
+- [ ] `.env`, `synapse-data/` and `sygnal-data/` created on the host, not copied from another environment
+- [ ] Outbound 443 to the browser push services allowed; VAPID public key given to rcip-ux
 - [ ] `sudo ./setup.sh SERVER_NAME PUBLIC_URL` run and passed (step 2), `as_token` stored in the secrets manager
 - [ ] `docker compose up -d`, `./setup-system-user.sh`, `./smoke-test.sh` all pass
 - [ ] Proxy serves `/_matrix/client/` and returns 404 for `/_synapse/admin/`

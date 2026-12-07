@@ -59,7 +59,9 @@ Known issue: the room "Creator" field shows an error for room version 12; the re
 
 | File | What it is |
 |---|---|
-| `docker-compose.yml` | Postgres + Synapse + Ketesa admin UI. Postgres is not exposed to the host. |
+| `docker-compose.yml` | Postgres + Synapse + Sygnal push gateway + Ketesa admin UI. Postgres and Sygnal are not exposed to the host. |
+| `sygnal-data/` | Sygnal's config and VAPID private key (Web Push). Not for git; `setup-push.sh` creates it. |
+| `setup-push.sh` | One-time: creates `sygnal-data/`, lets Synapse call Sygnal, prints the VAPID public key for rcip-ux. |
 | `.env` | Postgres password and the local admin login (`admin-local`). Not for git; `setup-config.sh` creates it (`.env.example` explains each value). |
 | `synapse-data/homeserver.yaml` | Synapse config: Postgres, no federation, no sign-up, RCIP app service and policy module, names fixed by RCIP, no Synapse file storage. |
 | `synapse-data/rcip-appservice.yaml` | RCIP's backend identity. Its `as_token` goes in rcip-api's `RCIP_MATRIX_AS_TOKEN`; it acts as the admin `@rcip-system` and owns every `#rcip-*` room alias. RCIP users are ordinary users (Synapse counts no unread messages for app service users). |
@@ -72,7 +74,8 @@ Known issue: the room "Creator" field shows an error for room version 12; the re
 
 ## Not set up yet
 
-- Push notifications (Sygnal push gateway + Firebase/Apple keys).
+- Push notifications on a real iPhone (untested). Push works in desktop browsers (Sygnal with Web
+  Push, no Firebase); see "Push notifications" in [INTEGRATION.md](INTEGRATION.md).
 - HTTPS, a real domain, backups, and production sizing.
 
 ## Stop / reset
